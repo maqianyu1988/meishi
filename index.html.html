@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>工厂上班打卡 · 车间群考勤</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(180deg, #EFF6FF 0%, #F8FAFC 32%, #F1F5F9 100%);
+      color: #0F172A;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 10px 30px -8px rgba(37, 99, 235, 0.10), 0 2px 8px -2px rgba(31, 27, 46, 0.04);
+    }
+    .punch-ring-outer {
+      background: conic-gradient(from 0deg, #3B82F6 0%, #60A5FA var(--progress, 0%), #DBEAFE var(--progress, 0%), #DBEAFE 100%);
+      box-shadow: 0 18px 40px -10px rgba(37, 99, 235, 0.32), inset 0 2px 6px rgba(255, 255, 255, 0.6);
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+    }
+    .punch-ring-outer:active { transform: scale(0.95); }
+    .punch-inner-btn {
+      background: radial-gradient(circle at 30% 25%, #FFFFFF 0%, #F1F5F9 100%);
+      box-shadow: 0 8px 20px rgba(30, 64, 175, 0.12), inset 0 -3px 8px rgba(37, 99, 235, 0.08);
+    }
+    .modal-backdrop {
+      background: rgba(23, 18, 43, 0.38);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    .sheet-enter { animation: sheetUp 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes sheetUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .tab-pill-active {
+      background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+    }
+    .primary-btn {
+      background: linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%);
+      box-shadow: 0 8px 20px -4px rgba(37, 99, 235, 0.40);
+    }
+    .primary-btn:active { transform: scale(0.98); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="antialiased selection:bg-blue-200 selection:text-blue-900">
+
+  <div class="max-w-[440px] mx-auto min-h-screen flex flex-col px-4 pt-4 pb-24 relative">
+
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-2 mb-4">
+      <button id="btn-group-setting" type="button" class="flex items-center gap-2.5 text-left group min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] flex items-center justify-center shadow-md shadow-blue-500/25 shrink-0">
+          <span class="text-white font-extrabold text-xs tracking-tight">打卡</span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1">
+            <h1 id="header-group-name" class="text-[15px] font-bold text-[#0F172A] truncate">一车间上班打卡群</h1>
+            <svg class="w-3.5 h-3.5 text-blue-500 shrink-0 opacity-75 group-hover:opacity-100" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+            </svg>
+          </div>
+          <p id="header-date-line" class="text-[11px] text-slate-500 font-medium">2026年12月15日 · 周二</p>
+        </div>
+      </button>
+
+      <button id="btn-user-switch" type="button" class="flex items-center gap-1.5 bg-white/90 hover:bg-white border border-blue-100 px-3 py-1.5 rounded-full shadow-sm transition shrink-0">
+        <span id="current-user-avatar" class="w-5 h-5 rounded-full bg-blue-100 text-blue-700 text-[11px] font-bold flex items-center justify-center">林</span>
+        <span id="current-user-name" class="text-xs font-semibold text-slate-700 max-w-[76px] truncate">林小满</span>
+        <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- View 1: 上班打卡 -->
+    <main id="view-punch" class="flex-1 flex flex-col gap-3.5">
+      <section class="glass-card rounded-[28px] p-6 flex flex-col items-center text-center relative overflow-hidden">
+        <div class="w-40 h-40 rounded-full bg-blue-400/10 blur-2xl absolute -top-16 pointer-events-none"></div>
+
+        <div id="punch-status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold mb-5">
+          <span id="punch-status-dot" class="w-2 h-2 rounded-full bg-blue-500"></span>
+          <span id="punch-status-text">待上班打卡</span>
+        </div>
+
+        <button id="btn-punch" type="button" class="punch-ring-outer w-48 h-48 rounded-full p-3.5 flex items-center justify-center cursor-pointer focus:outline-none mb-5">
+          <div class="punch-inner-btn w-full h-full rounded-full flex flex-col items-center justify-center px-3">
+            <span id="punch-btn-title" class="text-[26px] font-bold tracking-tight text-[#0F172A]">上班打卡</span>
+            <span id="punch-btn-sub" class="text-xs font-medium text-slate-500 mt-1 tabular-nums">10:41:03</span>
+          </div>
+        </button>
+
+        <div class="w-full grid grid-cols-3 gap-2 pt-4 border-t border-blue-100/80">
+          <div class="flex flex-col items-center">
+            <span class="text-[11px] text-slate-400 font-medium">打卡时间</span>
+            <span id="today-in-time" class="text-sm font-bold text-slate-800 mt-0.5 tabular-nums">--:--</span>
+          </div>
+          <div class="flex flex-col items-center border-x border-blue-100/80">
+            <span class="text-[11px] text-slate-400 font-medium">今日状态</span>
+            <span id="today-state-text" class="text-sm font-bold text-blue-700 mt-0.5">未打卡</span>
+          </div>
+          <div class="flex flex-col items-center">
+            <span class="text-[11px] text-slate-400 font-medium">本月出勤</span>
+            <span id="today-month-days" class="text-sm font-bold text-slate-800 mt-0.5 tabular-nums">0天</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="grid grid-cols-2 gap-3">
+        <button id="btn-open-adjust" type="button" class="glass-card rounded-2xl py-3.5 px-4 flex items-center justify-center gap-2 hover:bg-white transition active:scale-[0.98]">
+          <svg class="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+          </svg>
+          <span class="text-sm font-semibold text-slate-700">补卡 / 请假</span>
+        </button>
+
+        <button id="btn-copy-relay" type="button" class="glass-card rounded-2xl py-3.5 px-4 flex items-center justify-center gap-2 hover:bg-white transition active:scale-[0.98]">
+          <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+          <span class="text-sm font-semibold text-slate-700">复制群接龙</span>
+        </button>
+      </section>
+
+      <section class="glass-card rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-xs font-bold text-slate-700">群内今日上班情况</span>
+          <button id="btn-goto-team" type="button" class="text-[11px] font-semibold text-blue-600 hover:text-blue-700">查看全部 →</button>
+        </div>
+        <div id="mini-team-summary" class="flex items-center justify-between text-xs text-slate-500"></div>
+      </section>
+    </main>
+
+    <!-- View 2: 打卡记录 -->
+    <main id="view-calendar" class="hidden flex-1 flex-col gap-3.5">
+      <section class="grid grid-cols-3 gap-2.5">
+        <div class="glass-card rounded-2xl p-3.5 text-center">
+          <div class="text-[11px] text-slate-400 font-medium">本月出勤</div>
+          <div id="stat-month-days" class="text-lg font-extrabold text-blue-700 mt-0.5 tabular-nums">0天</div>
+        </div>
+        <div class="glass-card rounded-2xl p-3.5 text-center">
+          <div class="text-[11px] text-slate-400 font-medium">外勤次数</div>
+          <div id="stat-month-field" class="text-lg font-extrabold text-slate-800 mt-0.5 tabular-nums">0次</div>
+        </div>
+        <div class="glass-card rounded-2xl p-3.5 text-center">
+          <div class="text-[11px] text-slate-400 font-medium">休假天数</div>
+          <div id="stat-month-leave" class="text-lg font-extrabold text-slate-800 mt-0.5 tabular-nums">0天</div>
+        </div>
+      </section>
+
+      <section class="glass-card rounded-[26px] p-4">
+        <div class="flex items-center justify-between mb-4 px-1">
+          <button id="btn-prev-month" type="button" class="w-8 h-8 rounded-full hover:bg-blue-50 flex items-center justify-center text-slate-500">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            </svg>
+          </button>
+          <h2 id="calendar-month-label" class="text-[15px] font-bold text-slate-800">2026年12月</h2>
+          <button id="btn-next-month" type="button" class="w-8 h-8 rounded-full hover:bg-blue-50 flex items-center justify-center text-slate-500">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-400 mb-2">
+          <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+        </div>
+
+        <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+        <p class="text-[11px] text-slate-400 text-center mt-3">点击任意日期可补卡、标为外勤或休假</p>
+      </section>
+    </main>
+
+    <!-- View 3: 群动态 -->
+    <main id="view-team" class="hidden flex-1 flex-col gap-3.5">
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+        <button data-filter="all" type="button" class="team-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition shrink-0">全部</button>
+        <button data-filter="checked" type="button" class="team-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition shrink-0">已打卡</button>
+        <button data-filter="field" type="button" class="team-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition shrink-0">外勤</button>
+        <button data-filter="leave" type="button" class="team-filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold transition shrink-0">休假</button>
+      </div>
+
+      <section id="team-list" class="flex flex-col gap-2.5"></section>
+
+      <button id="btn-copy-relay-team" type="button" class="primary-btn w-full py-3.5 rounded-2xl text-white font-semibold text-sm flex items-center justify-center gap-2 transition mt-1">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+        <span>一键复制今日上班接龙发到微信</span>
+      </button>
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-[408px] glass-card rounded-full p-1.5 flex items-center justify-between z-30 border border-white/80">
+      <button data-tab="punch" type="button" class="nav-tab flex-1 py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span>打卡</span>
+      </button>
+      <button data-tab="calendar" type="button" class="nav-tab flex-1 py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        <span>记录</span>
+      </button>
+      <button data-tab="team" type="button" class="nav-tab flex-1 py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-1.5 transition">
+        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span>群动态</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal 1: 补卡 / 外勤 / 休假 -->
+  <div id="modal-adjust" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="sheet-enter bg-[#F8FAFC] w-full max-w-[440px] rounded-t-[28px] sm:rounded-[28px] p-5 pb-7 shadow-2xl border border-white">
+      <div class="flex items-center justify-between mb-4">
+        <div class="w-7"></div>
+        <div class="text-center">
+          <h3 class="text-base font-bold text-[#0F172A]">上班状态调整</h3>
+          <p id="adjust-target-date" class="text-[11px] text-slate-400 font-medium mt-0.5">2026-12-15</p>
+        </div>
+        <button id="btn-close-adjust" type="button" class="w-7 h-7 rounded-full bg-slate-200/70 hover:bg-slate-200 flex items-center justify-center text-slate-500">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 bg-white/80 p-1.5 rounded-2xl mb-4">
+        <button data-mode="checked" type="button" class="adjust-mode-btn py-2 rounded-xl text-xs font-bold transition">补卡到岗</button>
+        <button data-mode="field" type="button" class="adjust-mode-btn py-2 rounded-xl text-xs font-bold transition">外勤打卡</button>
+        <button data-mode="leave" type="button" class="adjust-mode-btn py-2 rounded-xl text-xs font-bold transition">请假/休假</button>
+      </div>
+
+      <div id="adjust-time-area" class="bg-white rounded-2xl p-4 mb-5 flex items-center justify-between">
+        <span class="text-xs font-semibold text-slate-500">打卡时间</span>
+        <input id="input-adjust-time" type="time" value="09:00" class="bg-blue-50 text-blue-800 font-bold text-sm px-3 py-1.5 rounded-xl focus:outline-none" />
+      </div>
+
+      <div id="adjust-leave-area" class="hidden bg-white rounded-2xl p-4 text-center mb-5">
+        <p class="text-sm font-semibold text-slate-700">将该日期标记为「休假」</p>
+        <p class="text-xs text-slate-400 mt-1">群接龙将同步显示休假状态，不计入出勤天数</p>
+      </div>
+
+      <button id="btn-confirm-adjust" type="button" class="primary-btn w-full py-3.5 rounded-2xl text-white font-bold text-sm transition">
+        确认
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal 2: 成员切换 / 群设置 -->
+  <div id="modal-user" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="sheet-enter bg-[#F8FAFC] w-full max-w-[440px] rounded-t-[28px] sm:rounded-[28px] p-5 pb-7 shadow-2xl border border-white">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-[#0F172A]">切换身份 / 修改群名</h3>
+        <button id="btn-close-user" type="button" class="w-7 h-7 rounded-full bg-slate-200/70 hover:bg-slate-200 flex items-center justify-center text-slate-500">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3.5 mb-3">
+        <label class="block text-[11px] font-semibold text-slate-400 mb-1.5">微信群名称</label>
+        <div class="flex gap-2">
+          <input id="input-group-name" type="text" maxlength="20" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-blue-400" placeholder="例如：一车间上班打卡群" />
+          <button id="btn-save-group" type="button" class="px-3.5 py-2 rounded-xl bg-blue-100 text-blue-700 text-xs font-bold hover:bg-blue-200 transition">保存</button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-3.5 mb-3">
+        <label class="block text-[11px] font-semibold text-slate-400 mb-1.5">输入你的群昵称（或点击下方成员切换）</label>
+        <div class="flex gap-2 mb-3">
+          <input id="input-new-user" type="text" maxlength="12" class="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold text-slate-800 focus:outline-none focus:border-blue-400" placeholder="输入昵称" />
+          <button id="btn-add-user" type="button" class="primary-btn px-4 py-2 rounded-xl text-white text-xs font-bold transition">使用</button>
+        </div>
+        <div id="user-chip-list" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <button id="btn-reset-demo" type="button" class="w-full py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-rose-500 transition">
+        重置示例数据
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none fixed top-5 left-1/2 -translate-x-1/2 z-[60] opacity-0 transition-all duration-200 -translate-y-2">
+    <div id="toast-text" class="bg-[#0F172A]/90 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap">已完成</div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'wechat_morning_checkin_v1';
+      const TODAY_STR = '2026-12-15';
+
+      function createDefaultState() {
+        return {
+          groupName: '一车间上班打卡群',
+          currentUserId: 'u1',
+          viewYear: 2026,
+          viewMonth: 11,
+          teamFilter: 'all',
+          users: [
+            { id: 'u1', name: '林小满' },
+            { id: 'u2', name: '陈序' },
+            { id: 'u3', name: '周屿' },
+            { id: 'u4', name: '苏禾' },
+            { id: 'u5', name: '顾北' },
+            { id: 'u6', name: '沈清' }
+          ],
+          records: {
+            u1: {
+              '2026-12-01': { status: 'checked', time: '09:04' },
+              '2026-12-02': { status: 'checked', time: '09:12' },
+              '2026-12-03': { status: 'checked', time: '08:55' },
+              '2026-12-04': { status: 'checked', time: '09:00' },
+              '2026-12-07': { status: 'field', time: '09:15' },
+              '2026-12-08': { status: 'checked', time: '09:08' },
+              '2026-12-09': { status: 'checked', time: '08:58' },
+              '2026-12-10': { status: 'leave', time: null },
+              '2026-12-11': { status: 'checked', time: '09:02' },
+              '2026-12-14': { status: 'checked', time: '09:00' }
+            },
+            u2: { '2026-12-15': { status: 'checked', time: '08:42' } },
+            u3: { '2026-12-15': { status: 'checked', time: '09:05' } },
+            u4: { '2026-12-15': { status: 'field', time: '09:18' } },
+            u5: { '2026-12-15': { status: 'checked', time: '08:56' } },
+            u6: { '2026-12-15': { status: 'leave', time: null } }
+          }
+        };
+      }
+
+      let state = loadState();
+      let activeTab = 'punch';
+      let adjustTargetDate = TODAY_STR;
+      let adjustMode = 'checked';
+      let clockInterval = null;
+      let toastTimeout = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.users) && parsed.records) return parsed;
+          }
+        } catch (e) {}
+        return createDefaultState();
+      }
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+
+      function pad2(n) { return String(n).padStart(2, '0'); }
+      function getNowTimeStr() { const d = new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+      function getNowFullTimeStr() { const d = new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`; }
+      function getRecord(userId, dateStr) { return (state.records[userId] || {})[dateStr] || { status: 'idle', time: null }; }
+      function setRecord(userId, dateStr, rec) {
+        if (!state.records[userId]) state.records[userId] = {};
+        state.records[userId][dateStr] = rec;
+        saveState();
+      }
+      function getCurrentUser() { return state.users.find(u => u.id === state.currentUserId) || state.users[0]; }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        document.getElementById('toast-text').textContent = msg;
+        el.classList.remove('opacity-0', '-translate-y-2');
+        el.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          el.classList.remove('opacity-100', 'translate-y-0');
+          el.classList.add('opacity-0', '-translate-y-2');
+        }, 2200);
+      }
+
+      function switchTab(tab) {
+        activeTab = tab;
+        document.getElementById('view-punch').classList.toggle('hidden', tab !== 'punch');
+        document.getElementById('view-punch').classList.toggle('flex', tab === 'punch');
+        document.getElementById('view-calendar').classList.toggle('hidden', tab !== 'calendar');
+        document.getElementById('view-calendar').classList.toggle('flex', tab === 'calendar');
+        document.getElementById('view-team').classList.toggle('hidden', tab !== 'team');
+        document.getElementById('view-team').classList.toggle('flex', tab === 'team');
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const isActive = btn.dataset.tab === tab;
+          btn.classList.toggle('tab-pill-active', isActive);
+          btn.classList.toggle('text-slate-500', !isActive);
+        });
+        if (tab === 'calendar') renderCalendar();
+        if (tab === 'team') renderTeam();
+      }
+
+      function renderHeader() {
+        const user = getCurrentUser();
+        document.getElementById('header-group-name').textContent = state.groupName;
+        document.getElementById('current-user-name').textContent = user.name;
+        document.getElementById('current-user-avatar').textContent = user.name.slice(0, 1);
+      }
+
+      function renderPunchView() {
+        const user = getCurrentUser();
+        const rec = getRecord(user.id, TODAY_STR);
+        const ring = document.getElementById('btn-punch');
+        const dot = document.getElementById('punch-status-dot');
+        const badgeText = document.getElementById('punch-status-text');
+        const badge = document.getElementById('punch-status-badge');
+        const btnTitle = document.getElementById('punch-btn-title');
+        const btnSub = document.getElementById('punch-btn-sub');
+
+        const userRecs = state.records[user.id] || {};
+        let monthDays = 0;
+        Object.keys(userRecs).forEach(k => {
+          if (k.startsWith('2026-12') && (userRecs[k].status === 'checked' || userRecs[k].status === 'field')) monthDays++;
+        });
+
+        document.getElementById('today-in-time').textContent = rec.time || '--:--';
+        document.getElementById('today-month-days').textContent = `${monthDays}天`;
+
+        if (rec.status === 'idle') {
+          ring.style.setProperty('--progress', '0%');
+          badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold mb-5';
+          dot.className = 'w-2 h-2 rounded-full bg-blue-500';
+          badgeText.textContent = '待上班打卡';
+          btnTitle.textContent = '上班打卡';
+          btnSub.textContent = getNowFullTimeStr();
+          document.getElementById('today-state-text').textContent = '未打卡';
+        } else if (rec.status === 'checked') {
+          ring.style.setProperty('--progress', '100%');
+          badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold mb-5';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          badgeText.textContent = '今日已上班打卡';
+          btnTitle.textContent = '已打卡';
+          btnSub.textContent = rec.time || '';
+          document.getElementById('today-state-text').textContent = '已到岗';
+        } else if (rec.status === 'field') {
+          ring.style.setProperty('--progress', '100%');
+          badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold mb-5';
+          dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+          badgeText.textContent = '今日外勤打卡';
+          btnTitle.textContent = '外勤中';
+          btnSub.textContent = rec.time || '';
+          document.getElementById('today-state-text').textContent = '外勤';
+        } else if (rec.status === 'leave') {
+          ring.style.setProperty('--progress', '100%');
+          badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-semibold mb-5';
+          dot.className = 'w-2 h-2 rounded-full bg-blue-500';
+          badgeText.textContent = '今日休假';
+          btnTitle.textContent = '休假中';
+          btnSub.textContent = '点击可恢复打卡';
+          document.getElementById('today-state-text').textContent = '休假';
+        }
+
+        let checkedCount = 0, fieldCount = 0, leaveCount = 0;
+        state.users.forEach(u => {
+          const r = getRecord(u.id, TODAY_STR);
+          if (r.status === 'checked') checkedCount++;
+          else if (r.status === 'field') fieldCount++;
+          else if (r.status === 'leave') leaveCount++;
+        });
+        document.getElementById('mini-team-summary').innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>已打卡 <strong class="text-slate-700">${checkedCount}</strong></span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>外勤 <strong class="text-slate-700">${fieldCount}</strong></span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-400"></span>休假 <strong class="text-slate-700">${leaveCount}</strong></span>
+          </div>
+          <span class="text-slate-400">共 ${state.users.length} 人</span>
+        `;
+      }
+
+      function handlePunchClick() {
+        const user = getCurrentUser();
+        const rec = getRecord(user.id, TODAY_STR);
+        const nowStr = getNowTimeStr();
+        if (rec.status === 'idle' || rec.status === 'leave') {
+          setRecord(user.id, TODAY_STR, { status: 'checked', time: nowStr });
+          showToast(`上班打卡成功 · ${nowStr}`);
+        } else {
+          showToast(`今日已于 ${rec.time} 完成打卡`);
+        }
+        renderPunchView();
+      }
+
+      function renderCalendar() {
+        const user = getCurrentUser();
+        const year = state.viewYear, month = state.viewMonth;
+        document.getElementById('calendar-month-label').textContent = `${year}年${month + 1}月`;
+
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const prefix = `${year}-${pad2(month + 1)}`;
+
+        let workDays = 0, fieldDays = 0, leaveDays = 0;
+        const userRecs = state.records[user.id] || {};
+        Object.keys(userRecs).forEach(k => {
+          if (k.startsWith(prefix)) {
+            const st = userRecs[k].status;
+            if (st === 'checked') workDays++;
+            else if (st === 'field') { workDays++; fieldDays++; }
+            else if (st === 'leave') leaveDays++;
+          }
+        });
+
+        document.getElementById('stat-month-days').textContent = `${workDays}天`;
+        document.getElementById('stat-month-field').textContent = `${fieldDays}次`;
+        document.getElementById('stat-month-leave').textContent = `${leaveDays}天`;
+
+        const grid = document.getElementById('calendar-grid');
+        let html = '';
+        for (let i = 0; i < firstDay; i++) html += `<div class="h-14"></div>`;
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dateStr = `${prefix}-${pad2(d)}`;
+          const rec = getRecord(user.id, dateStr);
+          const isToday = dateStr === TODAY_STR;
+          let subBadge = '', cellCls = 'bg-slate-50/70 text-slate-700 hover:bg-blue-50';
+
+          if (rec.status === 'leave') {
+            cellCls = 'bg-blue-100/80 text-blue-800 hover:bg-blue-100';
+            subBadge = `<span class="text-[10px] font-bold text-blue-600">休假</span>`;
+          } else if (rec.status === 'field') {
+            cellCls = 'bg-amber-50 text-amber-800 hover:bg-amber-100/70';
+            subBadge = `<span class="text-[10px] font-bold text-amber-600">外勤</span>`;
+          } else if (rec.status === 'checked') {
+            cellCls = 'bg-blue-50/90 text-slate-800 hover:bg-blue-100/80';
+            subBadge = `<span class="text-[10px] font-bold text-blue-700 tabular-nums">${rec.time || '已打'}</span>`;
+          }
+
+          const todayRing = isToday ? 'ring-2 ring-blue-500 ring-offset-1' : '';
+          html += `
+            <button data-date="${dateStr}" type="button" class="cal-day-btn h-14 rounded-xl flex flex-col items-center justify-center gap-0.5 transition ${cellCls} ${todayRing}">
+              <span class="text-xs font-bold leading-none">${d}</span>
+              ${subBadge}
+            </button>
+          `;
+        }
+        grid.innerHTML = html;
+        grid.querySelectorAll('.cal-day-btn').forEach(btn => {
+          btn.addEventListener('click', () => openAdjustModal(btn.dataset.date));
+        });
+      }
+
+      function renderTeam() {
+        document.querySelectorAll('.team-filter-btn').forEach(btn => {
+          const isActive = btn.dataset.filter === state.teamFilter;
+          btn.classList.toggle('tab-pill-active', isActive);
+          btn.classList.toggle('bg-white/80', !isActive);
+          btn.classList.toggle('text-slate-600', !isActive);
+        });
+
+        const listEl = document.getElementById('team-list');
+        const items = state.users
+          .map(u => ({ user: u, rec: getRecord(u.id, TODAY_STR) }))
+          .filter(item => state.teamFilter === 'all' || item.rec.status === state.teamFilter);
+
+        if (items.length === 0) {
+          listEl.innerHTML = `<div class="glass-card rounded-2xl p-8 text-center text-xs text-slate-400">当前筛选下暂无成员记录</div>`;
+          return;
+        }
+
+        listEl.innerHTML = items.map(({ user, rec }) => {
+          const isMe = user.id === state.currentUserId;
+          let statusBadge = `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-[11px] font-semibold">未打卡</span>`;
+          let detailText = '今日尚未打卡';
+
+          if (rec.status === 'checked') {
+            statusBadge = `<span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">已打卡</span>`;
+            detailText = `${rec.time} 已上班`;
+          } else if (rec.status === 'field') {
+            statusBadge = `<span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold">外勤</span>`;
+            detailText = `${rec.time} 外勤打卡`;
+          } else if (rec.status === 'leave') {
+            statusBadge = `<span class="px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 text-[11px] font-semibold">休假</span>`;
+            detailText = '今日休假';
+          }
+
+          return `
+            <div class="glass-card rounded-2xl px-4 py-3 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full ${isMe ? 'bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] text-white' : 'bg-blue-100 text-blue-700'} font-bold text-xs flex items-center justify-center">
+                  ${user.name.slice(0, 1)}
+                </div>
+                <div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-bold text-slate-800">${user.name}</span>
+                    ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 font-bold">我</span>' : ''}
+                  </div>
+                  <p class="text-[11px] text-slate-400 mt-0.5 tabular-nums">${detailText}</p>
+                </div>
+              </div>
+              ${statusBadge}
+            </div>
+          `;
+        }).join('');
+      }
+
+      function openAdjustModal(dateStr) {
+        adjustTargetDate = dateStr || TODAY_STR;
+        document.getElementById('adjust-target-date').textContent = adjustTargetDate;
+        document.getElementById('input-adjust-time').value = getNowTimeStr();
+        setAdjustMode('checked');
+        document.getElementById('modal-adjust').classList.remove('hidden');
+      }
+
+      function closeAdjustModal() { document.getElementById('modal-adjust').classList.add('hidden'); }
+
+      function setAdjustMode(mode) {
+        adjustMode = mode;
+        document.querySelectorAll('.adjust-mode-btn').forEach(btn => {
+          const active = btn.dataset.mode === mode;
+          btn.classList.toggle('tab-pill-active', active);
+          btn.classList.toggle('text-slate-600', !active);
+        });
+        document.getElementById('adjust-time-area').classList.toggle('hidden', mode === 'leave');
+        document.getElementById('adjust-leave-area').classList.toggle('hidden', mode !== 'leave');
+      }
+
+      function confirmAdjust() {
+        const user = getCurrentUser();
+        if (adjustMode === 'leave') {
+          setRecord(user.id, adjustTargetDate, { status: 'leave', time: null });
+          showToast(`${adjustTargetDate} 已标记为休假`);
+        } else {
+          const t = document.getElementById('input-adjust-time').value || '09:00';
+          setRecord(user.id, adjustTargetDate, { status: adjustMode, time: t });
+          showToast(`${adjustTargetDate} 已更新为 ${t}`);
+        }
+        closeAdjustModal();
+        renderPunchView();
+        if (activeTab === 'calendar') renderCalendar();
+        if (activeTab === 'team') renderTeam();
+      }
+
+      function openUserModal() {
+        document.getElementById('input-group-name').value = state.groupName;
+        document.getElementById('input-new-user').value = '';
+        renderUserChips();
+        document.getElementById('modal-user').classList.remove('hidden');
+      }
+
+      function closeUserModal() { document.getElementById('modal-user').classList.add('hidden'); }
+
+      function renderUserChips() {
+        const wrap = document.getElementById('user-chip-list');
+        wrap.innerHTML = state.users.map(u => {
+          const active = u.id === state.currentUserId;
+          return `<button data-uid="${u.id}" type="button" class="user-chip px-3 py-1.5 rounded-full text-xs font-semibold transition ${active ? 'tab-pill-active' : 'bg-slate-100 text-slate-600 hover:bg-blue-50'}">${u.name}</button>`;
+        }).join('');
+        wrap.querySelectorAll('.user-chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.currentUserId = btn.dataset.uid;
+            saveState();
+            renderHeader();
+            renderPunchView();
+            if (activeTab === 'calendar') renderCalendar();
+            if (activeTab === 'team') renderTeam();
+            closeUserModal();
+            showToast(`已切换为 ${getCurrentUser().name}`);
+          });
+        });
+      }
+
+      function copyRelayText() {
+        const lines = [`【${state.groupName} · 12月15日 上班打卡】`];
+        state.users.forEach(u => {
+          const r = getRecord(u.id, TODAY_STR);
+          if (r.status === 'checked') lines.push(`✅ ${u.name}：${r.time} 已上班`);
+          else if (r.status === 'field') lines.push(`📍 ${u.name}：${r.time} 外勤打卡`);
+          else if (r.status === 'leave') lines.push(`🌴 ${u.name}：休假`);
+          else lines.push(`⬜ ${u.name}：未打卡`);
+        });
+        const text = lines.join('\n');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('已复制上班接龙，可直接去微信群粘贴')).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('已复制上班接龙，可直接去微信群粘贴');
+        } catch (e) {
+          showToast('复制失败，请手动截图');
+        }
+        document.body.removeChild(ta);
+      }
+
+      document.getElementById('btn-punch').addEventListener('click', handlePunchClick);
+      document.getElementById('btn-open-adjust').addEventListener('click', () => openAdjustModal(TODAY_STR));
+      document.getElementById('btn-close-adjust').addEventListener('click', closeAdjustModal);
+      document.getElementById('btn-confirm-adjust').addEventListener('click', confirmAdjust);
+      document.getElementById('btn-copy-relay').addEventListener('click', copyRelayText);
+      document.getElementById('btn-copy-relay-team').addEventListener('click', copyRelayText);
+      document.getElementById('btn-goto-team').addEventListener('click', () => switchTab('team'));
+
+      document.querySelectorAll('.nav-tab').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+      document.querySelectorAll('.adjust-mode-btn').forEach(btn => btn.addEventListener('click', () => setAdjustMode(btn.dataset.mode)));
+
+      document.getElementById('btn-prev-month').addEventListener('click', () => {
+        state.viewMonth--;
+        if (state.viewMonth < 0) { state.viewMonth = 11; state.viewYear--; }
+        saveState();
+        renderCalendar();
+      });
+      document.getElementById('btn-next-month').addEventListener('click', () => {
+        state.viewMonth++;
+        if (state.viewMonth > 11) { state.viewMonth = 0; state.viewYear++; }
+        saveState();
+        renderCalendar();
+      });
+
+      document.querySelectorAll('.team-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.teamFilter = btn.dataset.filter;
+          saveState();
+          renderTeam();
+        });
+      });
+
+      document.getElementById('btn-group-setting').addEventListener('click', openUserModal);
+      document.getElementById('btn-user-switch').addEventListener('click', openUserModal);
+      document.getElementById('btn-close-user').addEventListener('click', closeUserModal);
+
+      document.getElementById('btn-save-group').addEventListener('click', () => {
+        const val = document.getElementById('input-group-name').value.trim();
+        if (!val) return;
+        state.groupName = val;
+        saveState();
+        renderHeader();
+        showToast('群名称已更新');
+      });
+
+      document.getElementById('btn-add-user').addEventListener('click', () => {
+        const name = document.getElementById('input-new-user').value.trim();
+        if (!name) return;
+        let existing = state.users.find(u => u.name === name);
+        if (!existing) {
+          existing = { id: 'u_' + Date.now(), name };
+          state.users.unshift(existing);
+        }
+        state.currentUserId = existing.id;
+        saveState();
+        renderHeader();
+        renderPunchView();
+        closeUserModal();
+        showToast(`已切换为 ${name}`);
+      });
+
+      document.getElementById('btn-reset-demo').addEventListener('click', () => {
+        state = createDefaultState();
+        saveState();
+        renderHeader();
+        renderPunchView();
+        if (activeTab === 'calendar') renderCalendar();
+        if (activeTab === 'team') renderTeam();
+        closeUserModal();
+        showToast('已重置为初始示例数据');
+      });
+
+      renderHeader();
+      switchTab('punch');
+      renderPunchView();
+
+      clearInterval(clockInterval);
+      clockInterval = setInterval(() => {
+        const rec = getRecord(getCurrentUser().id, TODAY_STR);
+        if (rec.status === 'idle') {
+          document.getElementById('punch-btn-sub').textContent = getNowFullTimeStr();
+        }
+      }, 1000);
+    })();
+  </script>
+</body>
+</html>
